@@ -12,7 +12,18 @@ jobs:
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: "8.9" }
       - name: Build release APK
-        run: gradle :app:assembleRelease --stacktrace
+        shell: bash
+        run: gradle :app:assembleRelease --stacktrace 2>&1 | tee build.log
+      - name: Show the real error
+        if: failure()
+        run: |
+          {
+            echo '### Build errors'
+            echo '```'
+            grep -E '^e: |^ERROR:|error:|Missing class' build.log | head -60
+            grep -A20 '^\* What went wrong' build.log | head -60
+            echo '```'
+          } | tee -a "$GITHUB_STEP_SUMMARY"
       - uses: actions/upload-artifact@v4
         with:
           name: Auralis-apk
