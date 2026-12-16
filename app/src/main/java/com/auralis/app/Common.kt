@@ -36,6 +36,7 @@ sealed class Dest {
     object Profile : Dest()
     data class Settings(val page: String) : Dest()
     data class Video(val uri: String, val name: String) : Dest()
+    data class YouTube(val id: String, val title: String, val next: String) : Dest()
 }
 
 object Nav {
@@ -100,10 +101,10 @@ fun PillButton(text: String, icon: ImageVector? = null, modifier: Modifier = Mod
 @Composable
 fun DownloadButton(t: Track) {
     val yt = t.yt ?: return
-    if (!t.downloadable && !Downloads.isDownloaded(yt)) return
+    if (!Downloads.isDownloaded(yt)) return
     val p = pal()
     val prog = Downloads.progress[yt]
-    Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled = prog == null && !Downloads.isDownloaded(yt)) { Downloads.download(t) }, contentAlignment = Alignment.Center) {
+    Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled = prog == null && !Downloads.isDownloaded(yt)) { }, contentAlignment = Alignment.Center) {
         when {
             Downloads.isDownloaded(yt) -> Icon(Icons.Default.DownloadDone, "Downloaded", tint = p.accent, modifier = Modifier.size(22.dp))
             prog != null -> CircularProgressIndicator(progress = { prog.coerceIn(0.03f, 1f) }, modifier = Modifier.size(22.dp), strokeWidth = 2.5.dp, color = p.accent)

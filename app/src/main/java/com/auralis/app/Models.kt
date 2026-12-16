@@ -4,7 +4,7 @@ import android.net.Uri
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
-/** One playable item: a local file (uri), or an online song (yt = Audius track id). */
+/** One playable item: a local file (uri), or an online song (yt = YouTube video id). */
 @Serializable
 data class Track(
     val id: Long,
@@ -14,7 +14,7 @@ data class Track(
     val duration: Double = 0.0,
     val uri: String? = null,
     val art: String? = null,
-    val yt: String? = null,   // online (Audius) track id
+    val yt: String? = null,   // YouTube video id
     val downloadable: Boolean = false,
 ) {
     fun forSave(): Track = if (yt != null) copy(uri = null) else this
@@ -22,7 +22,7 @@ data class Track(
     val isOnline get() = yt != null
 
     companion object {
-        fun online(h: Hit) = Track(fnv(h.id), h.title, h.artist, "Audius", h.duration, null, h.art, h.id, h.downloadable)
+        fun online(h: Hit) = Track(fnv(h.id), h.title, h.artist, "YouTube", h.duration, null, h.art, h.id, h.downloadable)
     }
 }
 

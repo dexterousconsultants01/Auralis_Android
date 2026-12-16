@@ -52,6 +52,7 @@ object Settings {
     var hpPause by Pref("hpPause", true)
     var hpPlay by Pref("hpPlay", false)
     var playerLight by Pref("playerLight", false)
+    var apiKey by Pref("apiKey", "")
     var serverURL by Pref("serverURL", "")
     var speed by Pref("playSpeed", 1f)
     var lastBackup by Pref("lastBackup", 0L)

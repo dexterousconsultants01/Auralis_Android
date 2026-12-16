@@ -12,7 +12,7 @@ Open this folder, let Gradle sync (JDK 17), press Run. Minimum Android 8.0 (API 
 
 ## Structure
 - `PlaybackService.kt` / `Player.kt`: Media3 ExoPlayer + MediaSession (background play, notification, Bluetooth, gapless queue)
-- `Net.kt`: Audius search, charts, albums and streaming
+- `Net.kt`: official YouTube Data API v3
 - `Library.kt`: local music and videos via MediaStore
 - `Downloads.kt`: offline downloads
 - `Theme.kt`, `Common.kt`, `Root.kt`, `PlayerUI.kt`, `Online.kt`, `MusicVideo.kt`, `SettingsUI.kt`: Compose UI

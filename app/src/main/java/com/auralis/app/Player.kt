@@ -109,6 +109,9 @@ object Player {
     // ── queue ──
     fun start(tracks: List<Track>, index: Int) {
         if (index !in tracks.indices) return
+        val picked = tracks[index]
+        if (picked.yt != null) { openYouTube(picked, tracks.drop(index + 1)); return }
+        if (tracks.any { it.yt != null }) { val local = tracks.filter { it.yt == null }; start(local, local.indexOf(picked)); return }
         // Huge libraries: queue a window around the tapped song so starting stays instant.
         val from = if (tracks.size > 400) (index - 100).coerceAtLeast(0) else 0
         val list = if (tracks.size > 400) tracks.subList(from, (from + 400).coerceAtMost(tracks.size)) else tracks
@@ -120,15 +123,22 @@ object Player {
             c.prepare(); c.play()
         }
     }
+    private fun openYouTube(t: Track, rest: List<Track>) {
+        val id = t.yt ?: return
+        pause(); Recents.add(t)
+        Nav.push(Dest.YouTube(id, t.title, rest.mapNotNull { it.yt }.take(40).joinToString(",")))
+    }
     fun playOne(t: Track) = start(listOf(t), 0)
 
     /** Appends to the queue (or starts it when nothing is playing). */
     fun enqueue(t: Track) {
+        if (t.yt != null) { playOne(t); return }
         if (queue.isEmpty()) { playOne(t); return }
         queue = queue + t
         withController { it.addMediaItem(t.toMediaItem()) }
     }
     fun playNext(t: Track) {
+        if (t.yt != null) { playOne(t); return }
         if (queue.isEmpty()) { playOne(t); return }
         withController { c ->
             val at = c.currentMediaItemIndex + 1
@@ -187,6 +197,7 @@ object Player {
     private fun restoreLast() {
         if (!Settings.resumeLast || current != null) return
         val t = try { Prefs.sp.getString("auralis.last", null)?.let { AppJson.decodeFromString<Track>(it) } } catch (e: Exception) { null } ?: return
+        if (t.yt != null) return
         val full = t.withDefaults()
         current = full; queue = listOf(full); duration = full.duration
         position = Prefs.sp.getFloat("auralis.lastPos", 0f).toDouble()

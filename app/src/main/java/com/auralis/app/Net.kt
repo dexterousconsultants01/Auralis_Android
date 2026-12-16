@@ -36,65 +36,68 @@ object Http {
 
 }
 
-// ───────────────────────── Audius (open music service with a public API) ─────────────────────────
-object Audius {
-    private const val BASE = "https://api.audius.co/v1"
-    private const val APP = "app_name=Auralis"
+// ───────────────────────── YouTube Data API v3 (official) ─────────────────────────
+object YouTube {
+    private val cache = java.util.concurrent.ConcurrentHashMap<String, JSONArray>()
 
-    fun streamUrl(id: String) = "$BASE/tracks/$id/stream?$APP"
-    fun downloadUrl(id: String) = "$BASE/tracks/$id/download?$APP"
+    private suspend fun items(path: String): List<JSONObject> {
+        val key = Settings.apiKey.trim()
+        if (key.isEmpty()) throw IOException("Add your YouTube API key in Settings > YouTube API key.")
+        val arr = cache[path] ?: try {
+            JSONObject(Http.get("https://www.googleapis.com/youtube/v3/$path&key=${enc(key)}", emptyMap(), 12000))
+                .optJSONArray("items") ?: JSONArray()
+        } catch (e: IOException) {
+            throw IOException("YouTube request failed (${e.message}). Check your connection, API key and daily quota.")
+        }.also { cache[path] = it }
+        return (0 until arr.length()).mapNotNull { arr.optJSONObject(it) }
+    }
     private fun enc(s: String) = URLEncoder.encode(s, "UTF-8")
+    private fun thumb(sn: JSONObject?): String? =
+        sn?.optJSONObject("thumbnails")?.optJSONObject("medium")?.optString("url")
+    private fun text(sn: JSONObject, k: String) =
+        android.text.Html.fromHtml(sn.optString(k), android.text.Html.FROM_HTML_MODE_LEGACY).toString()
 
-    private suspend fun list(path: String, query: String = ""): List<JSONObject> {
-        val text = Http.get("$BASE$path?$APP$query", emptyMap(), 12000)
-        val data = JSONObject(text).optJSONArray("data") ?: JSONArray()
-        return (0 until data.length()).mapNotNull { data.optJSONObject(it) }
-    }
-    private fun image(o: JSONObject, key: String): String? =
-        o.optJSONObject(key)?.optString("480x480")?.takeIf { it.isNotEmpty() }
+    private fun track(id: String, sn: JSONObject, seconds: Double = 0.0, channelKey: String = "channelTitle") =
+        Track.online(Hit(id, text(sn, "title"), text(sn, channelKey).replace(" - Topic", ""), seconds, thumb(sn)))
 
-    private fun track(o: JSONObject): Track? {
-        val id = o.optString("id")
-        if (id.isEmpty() || o.optBoolean("is_stream_gated", false)) return null
-        return Track.online(Hit(id, o.optString("title", "Unknown"), o.optJSONObject("user")?.optString("name") ?: "Unknown",
-            o.optDouble("duration", 0.0), image(o, "artwork"),
-            o.optBoolean("is_downloadable", false) && !o.optBoolean("is_download_gated", false)))
-    }
-    private fun album(o: JSONObject): Album? {
-        val id = o.optString("id")
-        if (id.isEmpty()) return null
-        return Album(id, o.optString("playlist_name", "Album"), o.optJSONObject("user")?.optString("name") ?: "", image(o, "artwork"))
-    }
-
-    suspend fun search(q: String) = list("/tracks/search", "&query=${enc(q)}").mapNotNull { track(it) }
-    suspend fun trending() = list("/tracks/trending", "&time=week").mapNotNull { track(it) }
-    suspend fun searchAlbums(q: String) = list("/playlists/search", "&query=${enc(q)}").mapNotNull { album(it) }
-    suspend fun trendingAlbums() = list("/playlists/trending").mapNotNull { album(it) }
-    suspend fun playlistTracks(id: String) = list("/playlists/$id/tracks").mapNotNull { track(it) }
-    suspend fun artist(name: String): JSONObject? {
-        val users = list("/users/search", "&query=${enc(name)}")
-        return users.firstOrNull { it.optString("name").equals(name, true) }
-    }
-    suspend fun artistPhoto(name: String): String? = artist(name)?.let { image(it, "profile_picture") }
-    suspend fun artistTracks(name: String): List<Track> {
-        val id = artist(name)?.optString("id") ?: return emptyList()
-        return list("/users/$id/tracks", "&limit=100").mapNotNull { track(it) }
-    }
+    suspend fun search(q: String): List<Track> =
+        items("search?part=snippet&type=video&videoEmbeddable=true&videoCategoryId=10&maxResults=25&q=${enc(q)}").mapNotNull {
+            val id = it.optJSONObject("id")?.optString("videoId") ?: return@mapNotNull null
+            track(id, it.optJSONObject("snippet") ?: return@mapNotNull null)
+        }
+    suspend fun trending(): List<Track> =
+        items("videos?part=snippet,contentDetails&chart=mostPopular&videoCategoryId=10&maxResults=30&regionCode=${Regions.current}").mapNotNull {
+            val d = try { java.time.Duration.parse(it.optJSONObject("contentDetails")?.optString("duration") ?: "").seconds.toDouble() } catch (e: Exception) { 0.0 }
+            track(it.optString("id"), it.optJSONObject("snippet") ?: return@mapNotNull null, d)
+        }
+    suspend fun playlists(q: String): List<Album> =
+        items("search?part=snippet&type=playlist&maxResults=12&q=${enc(q)}").mapNotNull {
+            val id = it.optJSONObject("id")?.optString("playlistId") ?: return@mapNotNull null
+            val sn = it.optJSONObject("snippet") ?: return@mapNotNull null
+            Album(id, text(sn, "title"), text(sn, "channelTitle"), thumb(sn))
+        }
+    suspend fun playlistTracks(id: String): List<Track> =
+        items("playlistItems?part=snippet&maxResults=50&playlistId=${enc(id)}").mapNotNull {
+            val sn = it.optJSONObject("snippet") ?: return@mapNotNull null
+            val v = sn.optJSONObject("resourceId")?.optString("videoId") ?: return@mapNotNull null
+            if (!sn.has("videoOwnerChannelTitle")) null else track(v, sn, channelKey = "videoOwnerChannelTitle")
+        }
+    suspend fun artistPhoto(name: String): String? =
+        items("search?part=snippet&type=channel&maxResults=1&q=${enc(name)}").firstOrNull()?.let { thumb(it.optJSONObject("snippet")) }
 }
 
-// ───────────────────────── Stream address ─────────────────────────
 object Resolver {
     val lastReport = ""
-    fun stream(id: String) = StreamInfo(Audius.streamUrl(id), emptyMap(), 0, "audius")
     fun reset() {}
+    /** YouTube songs never go through the audio service; they open in YouTube's own player. */
+    fun stream(id: String): StreamInfo = throw IOException("Open this song in the YouTube player ($id)")
 }
 
-// ───────────────────────── Catalog used by the screens ─────────────────────────
 object Catalog {
-    suspend fun search(q: String): List<Track> = Audius.search(q)
-    suspend fun trending(): List<Track> = Audius.trending()
-    suspend fun artistSongs(name: String): List<Track> = Audius.artistTracks(name)
-    suspend fun albums(q: String): List<Album> = try { Audius.searchAlbums(q) } catch (e: Exception) { emptyList() }
-    suspend fun popularAlbums(): List<Album> = try { Audius.trendingAlbums() } catch (e: Exception) { emptyList() }
-    suspend fun albumTracks(id: String): List<Track> = try { Audius.playlistTracks(id) } catch (e: Exception) { emptyList() }
+    suspend fun search(q: String) = YouTube.search(q)
+    suspend fun trending() = YouTube.trending()
+    suspend fun artistSongs(name: String) = YouTube.search("$name songs")
+    suspend fun albums(q: String): List<Album> = try { YouTube.playlists("$q album") } catch (e: Exception) { emptyList() }
+    suspend fun popularAlbums(): List<Album> = albums("top songs ${Regions.name(Regions.current)}")
+    suspend fun albumTracks(id: String): List<Track> = try { YouTube.playlistTracks(id) } catch (e: Exception) { emptyList() }
 }

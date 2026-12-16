@@ -127,7 +127,7 @@ fun RootScreen() {
                 holder.SaveableStateProvider(Nav.tab) {
                     when (Nav.tab) { 0 -> MusicTab(); 1 -> VideosTab(); 2 -> OnlineTab(); else -> SettingsTab() }
                 }
-                AnimatedContent(top.takeUnless { it is Dest.Video }, Modifier.fillMaxSize(), transitionSpec = {
+                AnimatedContent(top.takeUnless { it is Dest.Video || it is Dest.YouTube }, Modifier.fillMaxSize(), transitionSpec = {
                     if (Nav.forward) (slideInHorizontally(tween(280, easing = FastOutSlowInEasing)) { it / 4 } + fadeIn(tween(240))) togetherWith fadeOut(tween(160))
                     else fadeIn(tween(160)) togetherWith (slideOutHorizontally(tween(240, easing = FastOutSlowInEasing)) { it / 4 } + fadeOut(tween(200)))
                 }, label = "nav") { d -> if (d != null) DestScreen(d) else Box(Modifier.fillMaxSize()) }
@@ -145,6 +145,7 @@ fun RootScreen() {
         }
         AnimatedVisibility(Nav.showPlayer, enter = slideInVertically(tween(320, easing = FastOutSlowInEasing)) { it }, exit = slideOutVertically(tween(260)) { it }) { FullPlayer() }
         (top as? Dest.Video)?.let { VideoPlayerScreen(it.uri, it.name) }
+        (top as? Dest.YouTube)?.let { YouTubeScreen(it.id, it.title, it.next) }
     }
 }
 
@@ -163,6 +164,7 @@ fun DestScreen(d: Dest) {
         Dest.Profile -> ProfileScreen()
         is Dest.Settings -> SettingsPageScreen(d.page)
         is Dest.Video -> {}
+        is Dest.YouTube -> {}
     }
 }
 

@@ -44,11 +44,11 @@ object OnlineState {
     private var loadedKey = ""
 
     suspend fun load(force: Boolean) {
-        val key = Artists.picks.joinToString { it.key }
+        val key = Regions.current + Settings.apiKey + Artists.picks.joinToString { it.key }
         if (!force && key == loadedKey && trending.isNotEmpty()) return
         loading = true; error = null
         withContext(Dispatchers.Default) { coroutineScope {
-            val tr = async { try { Catalog.trending() } catch (e: Exception) { error = "Can't reach the music service. Check your connection."; emptyList() } }
+            val tr = async { try { Catalog.trending() } catch (e: Exception) { error = e.message; emptyList() } }
             val al = async { Catalog.popularAlbums() }
             val fy = async {
                 val picks = Artists.picks.take(5)
@@ -73,7 +73,7 @@ fun OnlineTab() {
     var searching by remember { mutableStateOf(false) }
     var searchError by remember { mutableStateOf<String?>(null) }
     val scope = rememberCoroutineScope()
-    LaunchedEffect(Settings.region, Artists.picks) { OnlineState.load(false) }
+    LaunchedEffect(Settings.region, Settings.apiKey, Artists.picks) { OnlineState.load(false) }
     LaunchedEffect(Nav.onlineReset) { if (Nav.onlineReset > 0) { q = ""; results = null } }
 
     fun doSearch() {
@@ -87,7 +87,7 @@ fun OnlineTab() {
                     withContext(Dispatchers.Main) { results = r; resultAlbums = al }
                 } }
             } catch (e: CancellationException) { throw e }
-            catch (e: Exception) { results = emptyList(); searchError = "No results. Check your connection and try again." }
+            catch (e: Exception) { results = emptyList(); searchError = e.message }
             searching = false
         }
     }
@@ -135,7 +135,6 @@ private fun BrowseContent() {
             item(key = "tiles") {
                 Row(Modifier.fillMaxWidth().padding(horizontal = 20.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                     QuickTile("Favourites", Icons.Default.Favorite, Modifier.weight(1f)) { Nav.push(Dest.Favourites) }
-                    QuickTile("Downloads", Icons.Default.Download, Modifier.weight(1f)) { Nav.push(Dest.Downloads) }
                     QuickTile("Playlists", Icons.Default.QueueMusic, Modifier.weight(1f)) { Nav.push(Dest.Playlists) }
                 }
             }
@@ -169,7 +168,7 @@ private fun BrowseContent() {
                 }
             }
             if (st.trending.isNotEmpty()) {
-                item(key = "trendh") { SectionHeader("Trending on Audius", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
+                item(key = "trendh") { SectionHeader("Trending on YouTube", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
                 itemsIndexed(st.trending.take(10), key = { i, t -> "tr-${t.id}-$i" }) { i, t -> TrackRow(t, index = i) { Player.start(st.trending, i) } }
             }
             if (st.albums.isNotEmpty()) item(key = "albums") {
@@ -240,7 +239,7 @@ fun ArtistCircle(name: String) {
     val p = pal()
     var thumb by remember(name) { mutableStateOf(channelCache[name.lowercase()]) }
     LaunchedEffect(name) {
-        if (!channelCache.containsKey(name.lowercase())) { val t = try { withContext(Dispatchers.Default) { Audius.artistPhoto(name) } } catch (e: Exception) { null }; channelCache[name.lowercase()] = t; thumb = t }
+        if (!channelCache.containsKey(name.lowercase())) { val t = try { withContext(Dispatchers.Default) { YouTube.artistPhoto(name) } } catch (e: Exception) { null }; channelCache[name.lowercase()] = t; thumb = t }
     }
     Column(Modifier.width(84.dp).clip(RoundedCornerShape(12.dp)).clickable { Nav.push(Dest.Artist(name)) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Art(thumb, Modifier.size(76.dp), CircleShape)
@@ -254,7 +253,7 @@ fun AlbumDetailScreen(a: Album) {
     val p = pal()
     var tracks by remember(a.id) { mutableStateOf<List<Track>?>(null) }
     LaunchedEffect(a.id) { tracks = withContext(Dispatchers.Default) { Catalog.albumTracks(a.id) } }
-    DetailScreen(a.name, actions = { tracks?.let { l -> if (l.isNotEmpty()) IconBtn(Icons.Default.Download, "Download all", tint = p.accent) { Downloads.downloadAll(l) } } }) {
+    DetailScreen(a.name) {
         val l = tracks
         when {
             l == null -> Box(Modifier.fillMaxWidth().padding(40.dp), contentAlignment = Alignment.Center) { CircularProgressIndicator(color = p.accent) }
