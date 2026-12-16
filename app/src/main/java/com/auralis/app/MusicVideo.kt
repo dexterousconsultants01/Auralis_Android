@@ -95,7 +95,14 @@ fun VideosTab() {
         Column(Modifier.fillMaxSize().statusBarsPadding()) {
             TopBar { IconBtn(Icons.Default.FolderOpen, "Open a file", tint = p.accent) { picker.launch(arrayOf("video/*", "audio/*")) } }
             Spacer(Modifier.height(8.dp))
-            val vids = Library.videos
+            var folder by rememberSaveable { mutableStateOf<String?>(null) }
+            val all = Library.videos
+            val folders = all.map { it.folder }.distinct().sorted()
+            val vids = if (folder in folders) all.filter { it.folder == folder } else all
+            if (allowed && folders.size > 1) androidx.compose.foundation.lazy.LazyRow(contentPadding = PaddingValues(horizontal = 12.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                item { FilterChip(folder !in folders, { folder = null }, { Text("All (${all.size})") }) }
+                items(folders) { n -> FilterChip(folder == n, { folder = n }, { Text("$n (${all.count { it.folder == n }})") }) }
+            }
             when {
                 !allowed -> PermissionPrompt("Video")
                 vids.isEmpty() -> EmptyState(Icons.Default.VideoLibrary, "No videos found", "Videos on your phone appear here. You can also open any file.") {
@@ -116,53 +123,3 @@ fun VideosTab() {
     }
 }
 
-// ───────────── Video player (own ExoPlayer: MKV, WebM, TS, FLV, OGG, MP4, MOV, 3GP… + subtitles + audio tracks) ─────────────
-@Composable
-fun VideoPlayerScreen(uri: String, name: String) {
-    val ctx = LocalContext.current
-    val activity = ctx as android.app.Activity
-    val exo = remember(uri) { ExoPlayer.Builder(ctx).build().apply { setMediaItem(MediaItem.fromUri(uri)); prepare(); playWhenReady = true } }
-    var barVisible by remember { mutableStateOf(true) }
-    var error by remember { mutableStateOf<String?>(null) }
-    BackHandler { Nav.pop() }
-    DisposableEffect(exo) {
-        Player.pause()   // the music pauses while a video plays
-        val l = object : androidx.media3.common.Player.Listener {
-            override fun onPlayerError(e: androidx.media3.common.PlaybackException) { error = "This file can't be played here (${e.errorCodeName}). Try opening it with a video app." }
-        }
-        exo.addListener(l)
-        val w = activity.window
-        val c = WindowCompat.getInsetsController(w, w.decorView)
-        c.systemBarsBehavior = WindowInsetsControllerCompat.BEHAVIOR_SHOW_TRANSIENT_BARS_BY_SWIPE
-        c.hide(WindowInsetsCompat.Type.systemBars())
-        onDispose {
-            exo.removeListener(l); exo.release()
-            c.show(WindowInsetsCompat.Type.systemBars())
-            activity.requestedOrientation = ActivityInfo.SCREEN_ORIENTATION_UNSPECIFIED
-        }
-    }
-    Box(Modifier.fillMaxSize().background(Color.Black).pointerBlock()) {
-        AndroidView({ c ->
-            PlayerView(c).apply {
-                player = exo; setShowSubtitleButton(true); controllerShowTimeoutMs = 3000
-                setControllerVisibilityListener(PlayerView.ControllerVisibilityListener { barVisible = it == View.VISIBLE })
-            }
-        }, Modifier.fillMaxSize(), onRelease = { it.player = null })
-        AnimatedVisibilityBar(barVisible) {
-            Row(Modifier.fillMaxWidth().background(Color.Black.copy(alpha = .45f)).statusBarsPadding().padding(horizontal = 4.dp), verticalAlignment = Alignment.CenterVertically) {
-                IconBtn(Icons.Default.ArrowBack, "Back", tint = Color.White) { Nav.pop() }
-                Text(name, color = Color.White, fontSize = 15.sp, maxLines = 1, modifier = Modifier.weight(1f), overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis)
-                IconBtn(Icons.Default.ScreenRotation, "Rotate", tint = Color.White) {
-                    val land = ctx.resources.configuration.orientation == android.content.res.Configuration.ORIENTATION_LANDSCAPE
-                    activity.requestedOrientation = if (land) ActivityInfo.SCREEN_ORIENTATION_PORTRAIT else ActivityInfo.SCREEN_ORIENTATION_SENSOR_LANDSCAPE
-                }
-            }
-        }
-        error?.let { Text(it, color = Color.White, modifier = Modifier.align(Alignment.Center).padding(32.dp), fontSize = 14.sp) }
-    }
-}
-
-@Composable
-private fun BoxScope.AnimatedVisibilityBar(visible: Boolean, content: @Composable () -> Unit) {
-    androidx.compose.animation.AnimatedVisibility(visible, Modifier.align(Alignment.TopCenter), enter = androidx.compose.animation.fadeIn(), exit = androidx.compose.animation.fadeOut()) { content() }
-}

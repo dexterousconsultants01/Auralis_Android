@@ -28,7 +28,7 @@ data class Track(
 
 data class Hit(val id: String, val title: String, val artist: String, val duration: Double, val art: String? = null, val downloadable: Boolean = false)
 data class Album(val id: String, val name: String, val artist: String, val art: String?)
-data class VideoItem(val id: Long, val uri: Uri, val name: String, val duration: Long)
+data class VideoItem(val id: Long, val uri: Uri, val name: String, val duration: Long, val folder: String = "")
 data class StreamInfo(
     val url: String,
     val headers: Map<String, String>,

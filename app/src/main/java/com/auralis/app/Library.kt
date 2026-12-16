@@ -62,13 +62,14 @@ object Library {
 
     private fun queryVideo(ctx: Context): List<VideoItem> = try {
         val out = ArrayList<VideoItem>()
-        val proj = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION)
+        val proj = arrayOf(MediaStore.Video.Media._ID, MediaStore.Video.Media.DISPLAY_NAME, MediaStore.Video.Media.DURATION, MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
         ctx.contentResolver.query(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, proj, null, null, "${MediaStore.Video.Media.DATE_ADDED} DESC")?.use { c ->
             val iId = c.getColumnIndexOrThrow(MediaStore.Video.Media._ID); val iN = c.getColumnIndexOrThrow(MediaStore.Video.Media.DISPLAY_NAME)
             val iD = c.getColumnIndexOrThrow(MediaStore.Video.Media.DURATION)
+            val iF = c.getColumnIndexOrThrow(MediaStore.Video.Media.BUCKET_DISPLAY_NAME)
             while (c.moveToNext()) {
                 val id = c.getLong(iId)
-                out += VideoItem(id, ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id), c.getString(iN) ?: "Video", c.getLong(iD))
+                out += VideoItem(id, ContentUris.withAppendedId(MediaStore.Video.Media.EXTERNAL_CONTENT_URI, id), c.getString(iN) ?: "Video", c.getLong(iD), c.getString(iF) ?: "Internal storage")
             }
         }
         out
