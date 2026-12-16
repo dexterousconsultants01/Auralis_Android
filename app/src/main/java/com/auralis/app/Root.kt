@@ -148,7 +148,7 @@ fun GoogleLoginScreen(onDone: () -> Unit, onCancel: () -> Unit) {
                 TextButton(onCancel) { Text("Cancel") }
                 Text("Sign in with Google", color = Color.White, fontWeight = FontWeight.SemiBold)
             }
-            AndroidView(Modifier.weight(1f).fillMaxWidth(), factory = { ctx ->
+            AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { ctx ->
                 WebView(ctx).apply {
                     settings.javaScriptEnabled = true; settings.domStorageEnabled = true
                     settings.userAgentString = ANDROID_BROWSER_UA   // Google refuses sign-in inside "embedded" browsers

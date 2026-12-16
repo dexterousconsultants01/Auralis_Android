@@ -194,6 +194,7 @@ object Player {
     fun cycleRepeat() = withController {
         it.repeatMode = when (it.repeatMode) { M3.REPEAT_MODE_OFF -> M3.REPEAT_MODE_ALL; M3.REPEAT_MODE_ALL -> M3.REPEAT_MODE_ONE; else -> M3.REPEAT_MODE_OFF }
     }
+    @JvmName("changeSpeed")   // avoids a JVM name clash with the private setter of `speed`
     fun setSpeed(s: Float) { Settings.speed = s; speed = s; withController { it.setPlaybackSpeed(s) } }
 
     // ── sleep timer ──
