@@ -1,9 +1,5 @@
 package com.auralis.app
 
-import android.annotation.SuppressLint
-import android.webkit.CookieManager
-import android.webkit.WebView
-import android.webkit.WebViewClient
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -33,7 +29,6 @@ import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import androidx.compose.ui.viewinterop.AndroidView
 import androidx.core.view.WindowCompat
 
 @Composable
@@ -44,9 +39,9 @@ fun AppRoot() {
         val w = (view.context as android.app.Activity).window
         WindowCompat.getInsetsController(w, view).apply { isAppearanceLightStatusBars = !p.dark; isAppearanceLightNavigationBars = !p.dark }
     }
-    val stage = when { !Settings.onboarded -> 0; !Settings.setupDone -> 1; !Settings.signinAsked -> 2; else -> 3 }
+    val stage = when { !Settings.onboarded -> 0; !Settings.setupDone -> 1; else -> 2 }
     Crossfade(stage, animationSpec = tween(350), label = "stage") { s ->
-        when (s) { 0 -> WelcomeScreen(); 1 -> SetupScreen(); 2 -> SignInScreen(); else -> RootScreen() }
+        when (s) { 0 -> WelcomeScreen(); 1 -> SetupScreen(); else -> RootScreen() }
     }
 }
 
@@ -91,7 +86,7 @@ fun SetupScreen() {
                 Text("Region", color = Color.White, modifier = Modifier.weight(1f))
                 Text("${Regions.flag(region)} ${Regions.name(region)}", color = p.accent)
             }
-            Text("Your region is used to recommend trending music.", color = p.sub, fontSize = 12.sp)
+            Text("You can change this later in your profile.", color = p.sub, fontSize = 12.sp)
             Spacer(Modifier.weight(1f))
             PillButton("Continue", modifier = Modifier.fillMaxWidth()) { Settings.username = name.trim(); Settings.region = region; Settings.setupDone = true }
         }
@@ -114,61 +109,6 @@ fun RegionDialog(onPick: (String) -> Unit, onDismiss: () -> Unit) {
                 }
             }
         })
-}
-
-@Composable
-fun SignInScreen() {
-    val p = Palettes.dark
-    var login by remember { mutableStateOf(false) }
-    LaunchedEffect(Unit) { YTAuth.refresh(); if (YTAuth.signedIn) Settings.signinAsked = true }
-    if (login) { GoogleLoginScreen(onDone = { Settings.signinAsked = true }, onCancel = { login = false }); return }
-    ScreenBox(p = p) {
-        Column(Modifier.fillMaxSize().systemBarsPadding().padding(24.dp), horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(18.dp)) {
-            Spacer(Modifier.weight(1f))
-            AuralisMark(84.dp, p)
-            Text("Sign in to unlock streaming", color = Color.White, fontSize = 22.sp, fontWeight = FontWeight.Bold, textAlign = TextAlign.Center)
-            Text("Sign in once with Google so online music plays reliably. You type your password only on Google's own page; Auralis keeps nothing except the session on this phone.",
-                color = p.sub, fontSize = 13.sp, textAlign = TextAlign.Center, modifier = Modifier.padding(horizontal = 12.dp))
-            PillButton("Continue with Google", Icons.Default.AccountCircle, Modifier.fillMaxWidth()) { login = true }
-            Text("Later", color = p.sub, modifier = Modifier.clip(CircleShape).clickable { Settings.signinAsked = true }.padding(12.dp))
-            Text("You can sign in any time from your profile.", color = p.sub, fontSize = 11.sp)
-            Spacer(Modifier.weight(1f))
-        }
-    }
-}
-
-@SuppressLint("SetJavaScriptEnabled")
-@Composable
-fun GoogleLoginScreen(onDone: () -> Unit, onCancel: () -> Unit) {
-    var finishing by remember { mutableStateOf(false) }
-    BackHandler { onCancel() }
-    Box(Modifier.fillMaxSize().background(Color.Black).systemBarsPadding()) {
-        Column(Modifier.fillMaxSize()) {
-            Row(Modifier.fillMaxWidth().padding(8.dp), verticalAlignment = Alignment.CenterVertically) {
-                TextButton(onCancel) { Text("Cancel") }
-                Text("Sign in with Google", color = Color.White, fontWeight = FontWeight.SemiBold)
-            }
-            AndroidView(modifier = Modifier.weight(1f).fillMaxWidth(), factory = { ctx ->
-                WebView(ctx).apply {
-                    settings.javaScriptEnabled = true; settings.domStorageEnabled = true
-                    settings.userAgentString = ANDROID_BROWSER_UA   // Google refuses sign-in inside "embedded" browsers
-                    CookieManager.getInstance().setAcceptCookie(true); CookieManager.getInstance().setAcceptThirdPartyCookies(this, true)
-                    webViewClient = object : WebViewClient() {
-                        override fun onPageStarted(v: WebView, url: String?, f: android.graphics.Bitmap?) { if (url?.contains("youtube.com") == true) finishing = true }
-                        override fun onPageFinished(v: WebView, url: String?) {
-                            if (url?.contains("youtube.com") == true) { CookieManager.getInstance().flush(); YTAuth.refresh(); if (YTAuth.signedIn) onDone() else finishing = false }
-                        }
-                    }
-                    loadUrl("https://accounts.google.com/ServiceLogin?service=youtube&hl=en&continue=https%3A%2F%2Fwww.youtube.com%2F")
-                }
-            }, onRelease = { it.destroy() })
-        }
-        if (finishing) Box(Modifier.fillMaxSize().background(Color.Black), contentAlignment = Alignment.Center) {
-            Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(14.dp)) {
-                CircularProgressIndicator(color = Color.White); Text("Signing you in…", color = Color.White)
-            }
-        }
-    }
 }
 
 // ───────────── Main shell ─────────────
@@ -221,7 +161,6 @@ fun DestScreen(d: Dest) {
         Dest.Playlists -> PlaylistsScreen()
         is Dest.PlaylistDetail -> PlaylistDetailScreen(d.id)
         Dest.Profile -> ProfileScreen()
-        Dest.SignIn -> GoogleLoginScreen(onDone = { Nav.pop() }, onCancel = { Nav.pop() })
         is Dest.Settings -> SettingsPageScreen(d.page)
         is Dest.Video -> {}
     }

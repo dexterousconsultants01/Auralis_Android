@@ -27,7 +27,6 @@ object Player {
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var queue: List<Track> = emptyList()
     private var retries = 0
-    private var audiusTried = false
     private var pendingRestore: Track? = null
     private var sleepJob: Job? = null
     private var ticker: Job? = null
@@ -66,7 +65,7 @@ object Player {
     private val listener = object : M3.Listener {
         override fun onMediaItemTransition(mediaItem: MediaItem?, reason: Int) {
             val c = controller ?: return
-            retries = 0; audiusTried = false; error = null
+            retries = 0; error = null
             val i = c.currentMediaItemIndex
             current = queue.getOrNull(i)
             duration = current?.duration ?: 0.0; position = 0.0
@@ -102,30 +101,9 @@ object Player {
     }
 
     private fun handleError(e: PlaybackException) {
-        val t = current ?: return
         val c = controller ?: return
-        val yt = t.yt
-        if (yt != null && retries < 3) {   // stream refused or expired: forget that source and try another one
-            retries++; Resolver.failed(yt); c.prepare(); c.play(); return
-        }
-        if (yt != null && !audiusTried) {
-            audiusTried = true; isLoading = true
-            scope.launch {
-                val u = Catalog.audiusFor(t.title, t.artist)
-                isLoading = false
-                if (u != null && current?.id == t.id) {
-                    val idx = c.currentMediaItemIndex
-                    c.replaceMediaItem(idx, t.toMediaItem().buildUpon().setUri(u).build())
-                    c.prepare(); c.play(); error = "Playing from Audius"
-                } else error = failure(e)
-            }
-            return
-        }
-        error = failure(e)
-    }
-    private fun failure(e: PlaybackException): String {
-        val why = Resolver.lastReport.ifEmpty { e.errorCodeName }
-        return "Couldn't load this track. Tap play to retry.\n" + why.take(180)
+        if (current?.yt != null && retries < 2) { retries++; c.prepare(); c.play(); return }
+        error = "Couldn't load this track. Tap play to retry.\n" + e.errorCodeName
     }
 
     // ── queue ──
@@ -175,7 +153,7 @@ object Player {
             return
         }
         withController { c ->
-            if (error != null || c.playbackState == M3.STATE_IDLE) { error = null; retries = 0; audiusTried = false; current?.yt?.let { Resolver.invalidate(it) }; c.prepare() }
+            if (error != null || c.playbackState == M3.STATE_IDLE) { error = null; retries = 0; c.prepare() }
             c.play()
         }
     }

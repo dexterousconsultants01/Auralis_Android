@@ -4,7 +4,7 @@ import android.net.Uri
 import kotlinx.serialization.Serializable
 import java.util.Locale
 
-/** One playable item: a local file (uri), or an online song (yt = YouTube id, resolved lazily when played). */
+/** One playable item: a local file (uri), or an online song (yt = Audius track id). */
 @Serializable
 data class Track(
     val id: Long,
@@ -14,20 +14,19 @@ data class Track(
     val duration: Double = 0.0,
     val uri: String? = null,
     val art: String? = null,
-    val yt: String? = null,
+    val yt: String? = null,   // online (Audius) track id
+    val downloadable: Boolean = false,
 ) {
-    /** Online tracks are re-resolved at play time, so no stale URLs are ever stored. */
-    fun forSave(): Track = if (yt != null) copy(uri = null, art = null) else this
-    fun withDefaults(): Track = if (yt != null) copy(art = ytThumb(yt)) else this
+    fun forSave(): Track = if (yt != null) copy(uri = null) else this
+    fun withDefaults(): Track = this
     val isOnline get() = yt != null
 
     companion object {
-        fun ytThumb(id: String) = "https://i.ytimg.com/vi/$id/mqdefault.jpg"
-        fun online(h: Hit) = Track(fnv(h.id), h.title, h.artist, "Auralis", h.duration, null, ytThumb(h.id), h.id)
+        fun online(h: Hit) = Track(fnv(h.id), h.title, h.artist, "Audius", h.duration, null, h.art, h.id, h.downloadable)
     }
 }
 
-data class Hit(val id: String, val title: String, val artist: String, val duration: Double)
+data class Hit(val id: String, val title: String, val artist: String, val duration: Double, val art: String? = null, val downloadable: Boolean = false)
 data class Album(val id: String, val name: String, val artist: String, val art: String?)
 data class VideoItem(val id: Long, val uri: Uri, val name: String, val duration: Long)
 data class StreamInfo(

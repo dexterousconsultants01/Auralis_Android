@@ -47,7 +47,6 @@ object Settings {
     var avatar by Pref("avatar", "")
     var onboarded by Pref("onboarded", false)
     var setupDone by Pref("setupDone", false)
-    var signinAsked by Pref("signinAsked", false)
     var artistsAsked by Pref("artistsAsked", false)
     var resumeLast by Pref("resumeLast", true)
     var hpPause by Pref("hpPause", true)

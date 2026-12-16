@@ -44,12 +44,12 @@ object OnlineState {
     private var loadedKey = ""
 
     suspend fun load(force: Boolean) {
-        val key = Regions.current + "|" + Artists.picks.joinToString { it.key }
+        val key = Artists.picks.joinToString { it.key }
         if (!force && key == loadedKey && trending.isNotEmpty()) return
         loading = true; error = null
         withContext(Dispatchers.Default) { coroutineScope {
-            val tr = async { try { Catalog.trending(Regions.trendingQuery(Regions.current)) } catch (e: Exception) { error = "Can't reach the music service. Check your connection."; emptyList() } }
-            val al = async { Catalog.albums(Regions.albumQuery(Regions.current)) }
+            val tr = async { try { Catalog.trending() } catch (e: Exception) { error = "Can't reach the music service. Check your connection."; emptyList() } }
+            val al = async { Catalog.popularAlbums() }
             val fy = async {
                 val picks = Artists.picks.take(5)
                 val lists = picks.map { a -> async { try { Catalog.artistSongs(a.name).take(6) } catch (e: Exception) { emptyList() } } }.map { it.await() }
@@ -169,7 +169,7 @@ private fun BrowseContent() {
                 }
             }
             if (st.trending.isNotEmpty()) {
-                item(key = "trendh") { SectionHeader("Trending in ${Regions.name(Regions.current)}", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
+                item(key = "trendh") { SectionHeader("Trending on Audius", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
                 itemsIndexed(st.trending.take(10), key = { i, t -> "tr-${t.id}-$i" }) { i, t -> TrackRow(t, index = i) { Player.start(st.trending, i) } }
             }
             if (st.albums.isNotEmpty()) item(key = "albums") {
@@ -240,7 +240,7 @@ fun ArtistCircle(name: String) {
     val p = pal()
     var thumb by remember(name) { mutableStateOf(channelCache[name.lowercase()]) }
     LaunchedEffect(name) {
-        if (!channelCache.containsKey(name.lowercase())) { val t = try { withContext(Dispatchers.Default) { IT.bestChannel(name).thumb } } catch (e: Exception) { null }; channelCache[name.lowercase()] = t; thumb = t }
+        if (!channelCache.containsKey(name.lowercase())) { val t = try { withContext(Dispatchers.Default) { Audius.artistPhoto(name) } } catch (e: Exception) { null }; channelCache[name.lowercase()] = t; thumb = t }
     }
     Column(Modifier.width(84.dp).clip(RoundedCornerShape(12.dp)).clickable { Nav.push(Dest.Artist(name)) }, horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(6.dp)) {
         Art(thumb, Modifier.size(76.dp), CircleShape)
@@ -300,15 +300,13 @@ fun ArtistPickerScreen() {
     DetailScreen("Pick your artists") {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Choose artists you like. Auralis fills “Made for you” with their songs.", color = p.sub, fontSize = 13.sp)
-            val lists = if (Regions.current == "IN") listOf("Indian & Punjabi" to Artists.india, "Worldwide" to Artists.world) else listOf("Worldwide" to Artists.world, "Indian & Punjabi" to Artists.india)
-            lists.forEach { (title, names) ->
-                Text(title, color = p.text, fontWeight = FontWeight.Bold, fontSize = 18.sp, modifier = Modifier.padding(top = 8.dp))
-                FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    names.forEach { n ->
-                        val on = Artists.contains(n)
-                        Text(n, color = if (on) Color.Black else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
-                            modifier = Modifier.clip(CircleShape).background(if (on) p.accent else p.surface).clickable { Artists.toggle(n) }.padding(horizontal = 14.dp, vertical = 9.dp))
-                    }
+            val names = (Artists.picks.map { it.name } + OnlineState.trending.map { it.artist }).distinctBy { it.lowercase() }
+            if (names.isEmpty()) Text("Open the Online tab while connected to load artists.", color = p.sub, fontSize = 13.sp)
+            FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                names.forEach { n ->
+                    val on = Artists.contains(n)
+                    Text(n, color = if (on) Color.Black else p.text, fontSize = 14.sp, fontWeight = FontWeight.Medium,
+                        modifier = Modifier.clip(CircleShape).background(if (on) p.accent else p.surface).clickable { Artists.toggle(n) }.padding(horizontal = 14.dp, vertical = 9.dp))
                 }
             }
             Spacer(Modifier.height(24.dp))
@@ -393,8 +391,6 @@ fun ProfileScreen() {
             SettingsRow("Downloads", "${Downloads.items.size}", Icons.Default.Download) { Nav.push(Dest.Downloads) }
             SettingsRow("Playlists", "${Playlists.lists.size}", Icons.Default.QueueMusic) { Nav.push(Dest.Playlists) }
             SettingsRow("Your artists", "${Artists.picks.size}", Icons.Default.PersonAdd) { Nav.push(Dest.ArtistPicker) }
-            if (YTAuth.signedIn) SettingsRow("Google account", "Signed in · tap to sign out", Icons.Default.AccountCircle) { YTAuth.signOut() }
-            else SettingsRow("Sign in with Google", "Helps online music play reliably", Icons.Default.AccountCircle) { Nav.push(Dest.SignIn) }
         }
     }
     if (region) RegionDialog({ Settings.region = it; region = false }) { region = false }

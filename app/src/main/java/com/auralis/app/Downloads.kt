@@ -27,7 +27,7 @@ object Downloads {
     val progress = mutableStateMapOf<String, Float>()
     var lastError by mutableStateOf<String?>(null)
     private val scope = CoroutineScope(SupervisorJob() + Dispatchers.IO)
-    private val gate = Semaphore(2)   // at most two at once: more made YouTube refuse some of them
+    private val gate = Semaphore(2)   // at most two at once
     private const val CHUNK = 9_437_184L
 
     fun init(ctx: Context) {
@@ -39,30 +39,30 @@ object Downloads {
     fun isDownloaded(yt: String) = items.any { it.yt == yt }
     fun localUri(yt: String): String? = items.firstOrNull { it.yt == yt }?.let { File(dir, it.file) }?.takeIf { it.exists() }?.let { android.net.Uri.fromFile(it).toString() }
     fun track(i: DownloadedItem) = Track(fnv(i.yt), i.title, i.artist, "Downloads", i.duration, android.net.Uri.fromFile(File(dir, i.file)).toString(),
-        i.art?.let { android.net.Uri.fromFile(File(dir, it)).toString() } ?: Track.ytThumb(i.yt), i.yt)
+        i.art?.let { android.net.Uri.fromFile(File(dir, it)).toString() }, i.yt)
     val tracks get() = items.map { track(it) }
     fun sizeBytes() = dir.listFiles()?.sumOf { it.length() } ?: 0L
 
     fun download(t: Track) {
         val yt = t.yt ?: return
-        if (progress.containsKey(yt) || isDownloaded(yt)) return
+        if (!t.downloadable || progress.containsKey(yt) || isDownloaded(yt)) return
         progress[yt] = 0f
         scope.launch { gate.withPermit { doDownload(t, yt) } }
     }
-    fun downloadAll(list: List<Track>) { scope.launch { for (t in list) { if (t.yt != null && !isDownloaded(t.yt)) { withContext(Dispatchers.Main) { download(t) }; delay(300) } } } }
+    fun downloadAll(list: List<Track>) { scope.launch { for (t in list) { if (t.yt != null && t.downloadable && !isDownloaded(t.yt)) { withContext(Dispatchers.Main) { download(t) }; delay(300) } } } }
 
     private suspend fun doDownload(t: Track, yt: String) {
         var reason = ""
         try {
             for (attempt in 0 until 4) {
                 try {
-                    val s = Resolver.stream(yt, fresh = attempt > 0)
-                    val ext = when { s.muxed -> "mp4"; s.mime.contains("webm") -> "webm"; else -> "m4a" }
+                    val s = StreamInfo(Audius.downloadUrl(yt), emptyMap(), 0, "audius")
+                    val ext = when { s.muxed -> "mp4"; s.mime.contains("webm") -> "webm"; else -> "mp3" }
                     val name = "$yt.$ext"; val tmp = File(dir, "$name.part"); val dest = File(dir, name)
                     fetch(s, tmp) { p -> if (p - (progress[yt] ?: 0f) >= 0.02f) progress[yt] = p }
                     dest.delete(); if (!tmp.renameTo(dest)) throw IOException("could not save file")
                     var art: String? = null
-                    try { File(dir, "$yt.jpg").writeBytes(Http.client.newCall(Request.Builder().url(Track.ytThumb(yt)).build()).execute().use { it.body!!.bytes() }); art = "$yt.jpg" } catch (_: Exception) {}
+                    t.art?.let { cover -> try { File(dir, "$yt.jpg").writeBytes(Http.client.newCall(Request.Builder().url(cover).build()).execute().use { it.body!!.bytes() }); art = "$yt.jpg" } catch (_: Exception) {} }
                     withContext(Dispatchers.Main) {
                         items = listOf(DownloadedItem(yt, t.title, t.artist, t.duration, name, art)) + items.filterNot { it.yt == yt }
                         save()
@@ -75,7 +75,7 @@ object Downloads {
         } finally { progress.remove(yt) }
     }
 
-    /** Downloads in 9 MB ranged chunks (the way YouTube apps do), which avoids throttling of long single requests. */
+    /** Downloads in 9 MB ranged chunks. */
     private suspend fun fetch(s: StreamInfo, out: File, onProgress: (Float) -> Unit) = withContext(Dispatchers.IO) {
         out.delete()
         var offset = 0L; var total = -1L

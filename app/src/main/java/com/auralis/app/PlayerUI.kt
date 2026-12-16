@@ -1,7 +1,5 @@
 package com.auralis.app
 
-import android.content.Intent
-import android.net.Uri
 import androidx.compose.animation.core.*
 import androidx.compose.foundation.*
 import androidx.compose.foundation.gestures.detectVerticalDragGestures
@@ -116,7 +114,6 @@ fun Vinyl(track: Track?, spinning: Boolean, dark: Boolean, modifier: Modifier = 
 @Composable
 fun FullPlayer() {
     val t = Player.current
-    val ctx = LocalContext.current
     val scope = rememberCoroutineScope()
     val off = remember { Animatable(0f) }
     val dark = !Settings.playerLight
@@ -159,9 +156,6 @@ fun FullPlayer() {
                 Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(t?.title ?: "", color = ink, fontSize = 26.sp, fontWeight = FontWeight.Bold, fontFamily = FontFamily.Serif, textAlign = TextAlign.Center, maxLines = 2, overflow = TextOverflow.Ellipsis)
                     Text(Player.error ?: t?.artist ?: "", color = ink.copy(alpha = .75f), fontSize = 14.sp, textAlign = TextAlign.Center, maxLines = 4, overflow = TextOverflow.Ellipsis)
-                    if (Player.error != null && t?.yt != null) {
-                        TextButton({ ctx.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.youtube.com/watch?v=${t.yt}")).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)) }) { Text("Open in YouTube app", color = pp.accent) }
-                    }
                 }
                 if (t != null) Row(horizontalArrangement = Arrangement.spacedBy(28.dp), verticalAlignment = Alignment.CenterVertically) {
                     if (t.yt != null) {

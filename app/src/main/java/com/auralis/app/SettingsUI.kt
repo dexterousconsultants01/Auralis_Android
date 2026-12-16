@@ -61,7 +61,6 @@ fun SettingsTab() {
                 SettingsRow("Playback", null, Icons.Default.PlayCircle) { Nav.push(Dest.Settings("playback")) }
                 SettingsRow("Backup & restore", "Favourites, playlists, settings", Icons.Default.Backup) { Nav.push(Dest.Settings("backup")) }
                 SettingsRow("Storage", "Downloads and cache", Icons.Default.Storage) { Nav.push(Dest.Settings("storage")) }
-                SettingsRow("Advanced", "Own server for online music", Icons.Default.Tune) { Nav.push(Dest.Settings("advanced")) }
                 SettingsRow("What's new", null, Icons.Default.NewReleases) { Nav.push(Dest.Settings("whatsnew")) }
                 SettingsRow("Privacy", null, Icons.Default.PrivacyTip) { Nav.push(Dest.Settings("privacy")) }
                 SettingsRow("About Auralis", null, Icons.Default.Info) { Nav.push(Dest.Settings("about")) }
@@ -148,15 +147,8 @@ fun SettingsPageScreen(page: String) {
                 }
             }
         }
-        "advanced" -> DetailScreen("Advanced") {
-            Column(Modifier.fillMaxSize().padding(horizontal = 20.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
-                Text("Optional: if you run your own audio server (for example yt-dlp on a PC), enter its address. Auralis will try it first, then the built-in sources.", color = p.sub, fontSize = 13.sp)
-                OutlinedTextField(Settings.serverURL, { Settings.serverURL = it; Resolver.reset() }, label = { Text("Server address") }, placeholder = { Text("http://192.168.1.20:8000") }, singleLine = true, modifier = Modifier.fillMaxWidth())
-                Text("Auralis requests <address>/audio?id=<video id> and expects an audio file back.", color = p.sub, fontSize = 12.sp)
-            }
-        }
-        "whatsnew" -> TextPage("What's new", "Auralis for Android\n\n• Native Android app: smooth Jetpack Compose interface, 120 Hz ready\n• Background playback with notification, lock-screen and Bluetooth controls\n• Gapless, pre-buffered queue with shuffle, repeat, sleep timer and speed control\n• Online music, albums, artists, charts, downloads\n• All 14 themes and custom accent colours\n• Backup and restore")
-        "privacy" -> TextPage("Privacy", "Your library, favourites, playlists and settings stay on this phone.\n\nOnline features contact music services (YouTube, Piped, Audius) directly from your device to search and stream. Auralis has no account system and no analytics.\n\nGoogle sign-in happens on Google's own page; Auralis never sees your password.")
+        "whatsnew" -> TextPage("What's new", "Auralis for Android\n\n• Native Android app: smooth Jetpack Compose interface, 120 Hz ready\n• Background playback with notification, lock-screen and Bluetooth controls\n• Gapless, pre-buffered queue with shuffle, repeat, sleep timer and speed control\n• Online music from Audius; downloads where the artist allows\n• All 14 themes and custom accent colours\n• Backup and restore")
+        "privacy" -> TextPage("Privacy", "Your library, favourites, playlists and settings stay on this phone.\n\nOnline features contact Audius directly from your device to search and stream. Auralis has no account system and no analytics.")
         "licenses" -> TextPage("Open-source licenses", "Auralis is built with:\n\n• AndroidX Jetpack Compose, Media3 (ExoPlayer, MediaSession) — Apache 2.0\n• OkHttp — Apache 2.0\n• Coil — Apache 2.0\n• kotlinx.coroutines, kotlinx.serialization — Apache 2.0")
         else -> TextPage("About Auralis", "Auralis 1.0 for Android\nEvery sound. Every moment.\n\nA local and online music and video player.")
     }

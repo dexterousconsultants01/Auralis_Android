@@ -34,7 +34,6 @@ sealed class Dest {
     object Playlists : Dest()
     data class PlaylistDetail(val id: String) : Dest()
     object Profile : Dest()
-    object SignIn : Dest()
     data class Settings(val page: String) : Dest()
     data class Video(val uri: String, val name: String) : Dest()
 }
@@ -101,6 +100,7 @@ fun PillButton(text: String, icon: ImageVector? = null, modifier: Modifier = Mod
 @Composable
 fun DownloadButton(t: Track) {
     val yt = t.yt ?: return
+    if (!t.downloadable && !Downloads.isDownloaded(yt)) return
     val p = pal()
     val prog = Downloads.progress[yt]
     Box(Modifier.size(40.dp).clip(CircleShape).clickable(enabled = prog == null && !Downloads.isDownloaded(yt)) { Downloads.download(t) }, contentAlignment = Alignment.Center) {

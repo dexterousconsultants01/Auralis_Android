@@ -26,7 +26,6 @@ class MainActivity : ComponentActivity() {
         enableEdgeToEdge()
         Player.connect(this)
         if (hasMediaPermission(this)) Library.refresh(this)
-        YTAuth.refresh()
         handleIntent(intent)
         setContent { AuralisTheme { AppRoot() } }
     }
