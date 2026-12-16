@@ -44,7 +44,7 @@ object Tube {
         videos(query(q, params), "videoRenderer").filter { it.duration in 30.0..900.0 }
 
     private val noise = listOf("jukebox", "mashup", "nonstop", "non stop", "full album", "podcast", "interview", "reaction", "trailer", "teaser", "karaoke")
-    private fun songs(list: List<Track>) = list.filter { t -> t.duration in 90.0..600.0 && noise.none { t.title.lowercased().contains(it) } }
+    private fun songs(list: List<Track>) = list.filter { t -> t.duration in 90.0..600.0 && noise.none { t.title.lowercase().contains(it) } }
 
     /** Most viewed this week, with a plain search as the fallback. */
     suspend fun trending(): List<Track> {
