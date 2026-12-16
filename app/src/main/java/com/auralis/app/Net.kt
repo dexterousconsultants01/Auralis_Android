@@ -83,7 +83,7 @@ object YouTube {
             if (!sn.has("videoOwnerChannelTitle")) null else track(v, sn, channelKey = "videoOwnerChannelTitle")
         }
     suspend fun artistPhoto(name: String): String? =
-        items("search?part=snippet&type=channel&maxResults=1&q=${enc(name)}").firstOrNull()?.let { thumb(it.optJSONObject("snippet")) }
+        if (Settings.apiKey.isBlank()) Tube.channelPhoto(name) else items("search?part=snippet&type=channel&maxResults=1&q=${enc(name)}").firstOrNull()?.let { thumb(it.optJSONObject("snippet")) }
 }
 
 object Resolver {
@@ -94,10 +94,11 @@ object Resolver {
 }
 
 object Catalog {
-    suspend fun search(q: String) = YouTube.search(q)
-    suspend fun trending() = YouTube.trending()
-    suspend fun artistSongs(name: String) = YouTube.search("$name songs")
-    suspend fun albums(q: String): List<Album> = try { YouTube.playlists("$q album") } catch (e: Exception) { emptyList() }
+    private val free get() = Settings.apiKey.isBlank()   // no key: work like iOS
+    suspend fun search(q: String) = if (free) Tube.search(q) else YouTube.search(q)
+    suspend fun trending() = if (free) Tube.trending() else YouTube.trending()
+    suspend fun artistSongs(name: String) = if (free) Tube.artistSongs(name) else YouTube.search("$name songs")
+    suspend fun albums(q: String): List<Album> = try { if (free) Tube.albums("$q album") else YouTube.playlists("$q album") } catch (e: Exception) { emptyList() }
     suspend fun popularAlbums(): List<Album> = albums("top songs ${Regions.name(Regions.current)}")
-    suspend fun albumTracks(id: String): List<Track> = try { YouTube.playlistTracks(id) } catch (e: Exception) { emptyList() }
+    suspend fun albumTracks(id: String): List<Track> = try { if (free) Tube.playlistTracks(id) else YouTube.playlistTracks(id) } catch (e: Exception) { emptyList() }
 }

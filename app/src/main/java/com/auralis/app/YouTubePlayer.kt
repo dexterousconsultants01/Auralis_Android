@@ -39,14 +39,21 @@ fun YouTubeScreen(id: String, title: String, next: String) {
             IconBtn(Icons.Default.ArrowBack, "Back", tint = Color.White) { Nav.pop() }
             Text(title, color = Color.White, maxLines = 1)
         }
+        val context = androidx.compose.ui.platform.LocalContext.current
+        androidx.compose.material3.TextButton(onClick = {
+            try { context.startActivity(android.content.Intent(android.content.Intent.ACTION_VIEW, android.net.Uri.parse("https://music.youtube.com/watch?v=$id"))) }
+            catch (e: android.content.ActivityNotFoundException) {}
+        }) { Text("Song not playing? Open in YouTube Music") }
         key(id) {
             AndroidView(factory = { ctx ->
                 WebView(ctx).apply {
                     web = this
                     settings.javaScriptEnabled = true
+                    settings.domStorageEnabled = true
+                    webChromeClient = android.webkit.WebChromeClient()
                     settings.mediaPlaybackRequiresUserGesture = false
                     val src = "https://www.youtube.com/embed/$id?autoplay=1&playsinline=1&playlist=$next"
-                    val html = "<body style='margin:0;background:#000'><iframe width='100%' height='100%' src='$src' frameborder='0' allow='autoplay; encrypted-media'></iframe></body>"
+                    val html = "<body style='margin:0;background:#000'><iframe referrerpolicy='strict-origin-when-cross-origin' width='100%' height='100%' src='$src' frameborder='0' allow='autoplay; encrypted-media'></iframe></body>"
                     loadDataWithBaseURL("https://com.auralis.app", html, "text/html", "utf-8", null)
                 }
             }, modifier = Modifier.fillMaxWidth().aspectRatio(16f / 9f), onRelease = { it.destroy() })
