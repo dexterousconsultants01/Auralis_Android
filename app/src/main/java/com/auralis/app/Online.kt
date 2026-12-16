@@ -47,8 +47,10 @@ object OnlineState {
         val key = Regions.current + Settings.apiKey + Artists.picks.joinToString { it.key }
         if (!force && key == loadedKey && trending.isNotEmpty()) return
         loading = true; error = null
+        if (!loadedKey.startsWith(Regions.current)) { trending = emptyList(); albums = emptyList() }
         withContext(Dispatchers.Default) { coroutineScope {
-            val tr = async { try { Catalog.trending() } catch (e: Exception) { error = e.message; emptyList() } }
+            val tr = async { try { Catalog.trending() } catch (e: Exception) { error = e.message; emptyList<Track>() }
+                .ifEmpty { try { Catalog.search("top songs ${Regions.name(Regions.current)}") } catch (e: Exception) { error = e.message; emptyList() } } }
             val al = async { Catalog.popularAlbums() }
             val fy = async {
                 val picks = Artists.picks.take(5)
@@ -60,6 +62,7 @@ object OnlineState {
             trending = tr.await(); albums = al.await(); forYou = fy.await()
         } }
         if (trending.isNotEmpty()) { error = null; loadedKey = key }
+        else if (error == null) error = "Could not load trending songs. Check your connection."
         loading = false
     }
 }
@@ -138,6 +141,11 @@ private fun BrowseContent() {
                     QuickTile("Playlists", Icons.Default.QueueMusic, Modifier.weight(1f)) { Nav.push(Dest.Playlists) }
                 }
             }
+            item(key = "country") {
+                var pick by remember { mutableStateOf(false) }
+                Row(Modifier.padding(horizontal = 20.dp)) { PillButton("Trending in ${Regions.name(Regions.current)}  ▾") { pick = true } }
+                if (pick) RegionDialog({ Settings.region = it; pick = false }) { pick = false }
+            }
             if (st.trending.size >= 3) item(key = "hero") { Hero(st.trending.take(6)) }
             if (Recents.items.isNotEmpty()) item(key = "recent") {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -168,7 +176,7 @@ private fun BrowseContent() {
                 }
             }
             if (st.trending.isNotEmpty()) {
-                item(key = "trendh") { SectionHeader("Trending on YouTube", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
+                item(key = "trendh") { SectionHeader("Trending in ${Regions.name(Regions.current)}", { Nav.push(Dest.TrackList("Trending", st.trending)) }) }
                 itemsIndexed(st.trending.take(10), key = { i, t -> "tr-${t.id}-$i" }) { i, t -> TrackRow(t, index = i) { Player.start(st.trending, i) } }
             }
             if (st.albums.isNotEmpty()) item(key = "albums") {
@@ -299,8 +307,13 @@ fun ArtistPickerScreen() {
     DetailScreen("Pick your artists") {
         Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
             Text("Choose artists you like. Auralis fills “Made for you” with their songs.", color = p.sub, fontSize = 13.sp)
-            val names = (Artists.picks.map { it.name } + OnlineState.trending.map { it.artist }).distinctBy { it.lowercase() }
-            if (names.isEmpty()) Text("Open the Online tab while connected to load artists.", color = p.sub, fontSize = 13.sp)
+            var query by rememberSaveable { mutableStateOf("") }
+            val typed = query.trim()
+            fun add() { if (typed.isNotEmpty() && !Artists.contains(typed)) Artists.toggle(typed); query = "" }
+            SearchField(query, { query = it }, "Search or type any artist", onSearch = { add() })
+            if (typed.isNotEmpty()) PillButton("Add “$typed”", Icons.Default.PersonAdd) { add() }
+            val suggested = if (Regions.current == "IN") Artists.india + Artists.world else Artists.world + Artists.india
+            val names = (Artists.picks.map { it.name } + suggested).distinctBy { it.lowercase() }.filter { it.contains(typed, ignoreCase = true) }
             FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 names.forEach { n ->
                     val on = Artists.contains(n)

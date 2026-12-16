@@ -61,7 +61,6 @@ fun SettingsTab() {
                 SettingsRow("Playback", null, Icons.Default.PlayCircle) { Nav.push(Dest.Settings("playback")) }
                 SettingsRow("Backup & restore", "Favourites, playlists, settings", Icons.Default.Backup) { Nav.push(Dest.Settings("backup")) }
                 SettingsRow("Storage", "Downloads and cache", Icons.Default.Storage) { Nav.push(Dest.Settings("storage")) }
-                SettingsRow("YouTube API key", null, Icons.Default.Key) { Nav.push(Dest.Settings("apikey")) }
                 SettingsRow("What's new", null, Icons.Default.NewReleases) { Nav.push(Dest.Settings("whatsnew")) }
                 SettingsRow("Privacy", null, Icons.Default.PrivacyTip) { Nav.push(Dest.Settings("privacy")) }
                 SettingsRow("About Auralis", null, Icons.Default.Info) { Nav.push(Dest.Settings("about")) }

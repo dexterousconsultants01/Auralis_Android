@@ -94,7 +94,7 @@ object Resolver {
 }
 
 object Catalog {
-    private val free get() = Settings.apiKey.isBlank()   // no key: work like iOS
+    private const val free = true   // no key needed, like iOS
     suspend fun search(q: String) = if (free) Tube.search(q) else YouTube.search(q)
     suspend fun trending() = if (free) Tube.trending() else YouTube.trending()
     suspend fun artistSongs(name: String) = if (free) Tube.artistSongs(name) else YouTube.search("$name songs")
